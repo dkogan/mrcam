@@ -34,6 +34,7 @@ def parse_args():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
 
     parser.add_argument('--radius',
+                        type=float,
                         help=f'''The radius of the boxes that define the
                         focusing region-of-interest. If omitted, defaults to
                         {radius_default} pixels or
@@ -186,6 +187,7 @@ class Fl_focus_image(mrcam.Fl_mrcam_image):
 
         if args.radius is None:
             args.radius = min(radius_default, int(imagersize[0]/radius_ratio_of_width_max))
+        args.radius = int(args.radius + 0.5) # round
         q00 = q - args.radius
         q11 = q + args.radius
 
