@@ -145,8 +145,11 @@ class Fl_focus_image(mrcam.Fl_mrcam_image):
 
             for region in focus_regions:
                 roi  = region['roi']
+                s    = sharpness(image[roi[0],roi[1]])
+                if 's0' not in region:
+                    region['s0'] = s
                 region['data'] = nps.glue(region['data'],
-                                          np.array((t, sharpness(image[roi[0],roi[1]])),
+                                          np.array((t, s/region['s0']),
                                                    dtype=float),
                                           axis = -2)
 
