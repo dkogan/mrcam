@@ -552,7 +552,7 @@ class Fl_mrcam_image_group(Fl_Group):
 class Fl_mrcam_application:
 
     def __init__(self,
-                 camera_params_global,
+                 args_camera_shared,
                  camera_names,
                  *,
                  dims            = None,
@@ -609,16 +609,16 @@ class Fl_mrcam_application:
             # I init each camera. If we're sending the TTYS0 trigger signal, I want all
             # the cameras to be ready when the trigger comes in. Thus the LAST camera
             # will send the trigger; I set the rest to EXTERNAL triggering in that case
-            camera_params_global = dict(camera_params_global) # make a copy
+            args_camera_shared = dict(args_camera_shared) # make a copy
             for i,name in reversed(list(enumerate(camera_names))):
                 self.cameras[i] = \
                     mrcam.camera(name = name,
                                  dims          = dims[i]          if dims          is not None else None,
                                  init_commands = init_commands[i] if init_commands is not None else None,
-                                 **camera_params_global)
+                                 **args_camera_shared)
 
-                if camera_params_global['trigger'] == 'HARDWARE_TTYS0':
-                    camera_params_global['trigger'] = 'HARDWARE_EXTERNAL'
+                if args_camera_shared['trigger'] == 'HARDWARE_TTYS0':
+                    args_camera_shared['trigger'] = 'HARDWARE_EXTERNAL'
 
 
 

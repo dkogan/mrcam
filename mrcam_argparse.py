@@ -186,7 +186,7 @@ def parse_args_postprocess(args,
             setattr(args,k, getattr(args,k).upper())
 
 
-    ### args.camera_params_global is a subset of args.__dict__. That
+    ### args.args_camera_shared is a subset of args.__dict__. That
     ### subset is camera parameters passed directly to mrcam.camera()
     # These must match keywords[] in camera_init() in mrcam-pywrap.c WITHOUT the
     # "name" field
@@ -197,9 +197,9 @@ def parse_args_postprocess(args,
          "time_decimation_factor",
          "Nbuffers",
          "verbose")
-    args.camera_params_global = dict()
+    args.args_camera_shared = dict()
     for k in camera_param_global_keys:
-        args.camera_params_global[k] = getattr(args, k, None)
+        args.args_camera_shared[k] = getattr(args, k, None)
 
     if args.image_path_prefix is not None and \
        args.image_directory   is not None:

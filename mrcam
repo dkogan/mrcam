@@ -40,7 +40,7 @@ import mrcam_fltk as mrcam
 from fltk import *
 
 fltk_application = \
-    mrcam.Fl_mrcam_application(args.camera_params_global,
+    mrcam.Fl_mrcam_application(args.args_camera_shared,
                                args.camera,
                                dims              = args.dims,
                                init_commands     = args.init_commands,

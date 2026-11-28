@@ -271,7 +271,7 @@ class Fl_focus_application(mrcam.Fl_mrcam_application):
 
 
 fltk_application = \
-    Fl_focus_application(args.camera_params_global,
+    Fl_focus_application(args.args_camera_shared,
                          args.camera,
                          dims              = args.dims,
                          init_commands      = args.init_commands,

@@ -672,7 +672,7 @@ else:
 
 
 fltk_application = \
-    Fl_stereo_application(args.camera_params_global,
+    Fl_stereo_application(args.args_camera_shared,
                          args.camera,
                          dims              = args.dims,
                          init_commands      = args.init_commands,
