@@ -7,6 +7,14 @@ def add_common_cmd_options(parser,
                            *,
                            Ncameras_expected = None):
 
+    parser.__destinations_base = set()
+    add_argument_original = parser.add_argument
+    def _add_argument(*args, **kwargs):
+        action = add_argument_original(*args, **kwargs)
+        parser.__destinations_base.add(action.dest)
+        return action
+    parser.add_argument = _add_argument
+
     parser.add_argument('--verbose','-v',
                         action='store_true',
                         help='''If given, we turn on mrcam verbose reporting.
@@ -166,8 +174,10 @@ def add_common_cmd_options(parser,
                         UNIX timestamps (in UTC) and local time. If omitted, we
                         default to local time''')
 
+    parser.add_argument = add_argument_original
 
-def parse_args_postprocess(args,
+
+def parse_args_postprocess(parser, args,
                            *,
                            Ncameras_expected = None):
 
@@ -184,22 +194,6 @@ def parse_args_postprocess(args,
     for k in camera_param_uppercase_keys:
         if hasattr(args,k):
             setattr(args,k, getattr(args,k).upper())
-
-
-    ### args.args_camera_shared is a subset of args.__dict__. That
-    ### subset is camera parameters passed directly to mrcam.camera()
-    # These must match keywords[] in camera_init() in mrcam-pywrap.c WITHOUT the
-    # "name" field
-    camera_param_global_keys = \
-        ("pixfmt",
-         "acquisition_mode",
-         "trigger",
-         "time_decimation_factor",
-         "Nbuffers",
-         "verbose")
-    args.args_camera_shared = dict()
-    for k in camera_param_global_keys:
-        args.args_camera_shared[k] = getattr(args, k, None)
 
     if args.image_path_prefix is not None and \
        args.image_directory   is not None:
@@ -314,7 +308,6 @@ def parse_args_postprocess(args,
 
     def gather_per_camera_list(option):
 
-        name = '--' + option.replace('_','-')
         value = getattr(args, option)
         if value is None:
             values = ('',) * Ncameras
@@ -322,6 +315,7 @@ def parse_args_postprocess(args,
             if ',' in value:
                 values = [s.strip() for s in value.split(',')]
                 if len(values) != Ncameras:
+                    name = '--' + option.replace('_','-')
                     print(f"{name} given a comma-separated list with {len(value)} values: MUST match {Ncameras=}", file=sys.stderr)
                     sys.exit(1)
             else:
@@ -331,17 +325,33 @@ def parse_args_postprocess(args,
 
 
     gather_per_camera_list('display_flip')
-    def make_display_flip_one(display_flip):
-        s = set(display_flip)
-        return \
-            ('x' in s,
-             'y' in s)
-    flip_xy = [make_display_flip_one(d) for d in args.display_flip]
-    args.flip_x_allcams = [fxy[0] for fxy in flip_xy]
-    args.flip_y_allcams = [fxy[1] for fxy in flip_xy]
-    # flip_x_allcams and flip_y_allcams are boolean iterables of length args.camera
-
-
 
     if args.init_commands is not None:
         gather_per_camera_list('init_commands')
+
+
+    # Build and return 3 non-intersecting argument dicts.
+    #
+    # args_base:          common options (from add_common_cmd_options()) minus camera-shared keys
+    #
+    # args_camera_shared: camera params passed directly to mrcam.camera(); these
+    #                     must match keywords[] in camera_init() in
+    #                     mrcam-pywrap.c WITHOUT the "name" field
+    #
+    # args_custom:        everything else (tool-specific)
+    keys_camera_shared = \
+        set(("pixfmt",
+             "acquisition_mode",
+             "trigger",
+             "time_decimation_factor",
+             "Nbuffers",
+             "verbose"))
+    args_camera_shared = dict()
+    args_base          = dict()
+    args_custom        = dict()
+    for k, v in vars(args).items():
+        if   k in keys_camera_shared:         args_camera_shared[k] = getattr(args, k, None)
+        elif k in parser.__destinations_base: args_base         [k] = getattr(args, k)
+        else:                                 args_custom       [k] = getattr(args, k)
+
+    return args_camera_shared, args_base, args_custom

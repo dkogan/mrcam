@@ -562,8 +562,7 @@ class Fl_mrcam_application:
                  H               = 1024,
                  H_footer        = 30,
                  title = "mrcam stream",
-                 flip_x_allcams    = False,
-                 flip_y_allcams    = False,
+                 display_flip    = None,
                  unlock_panzoom    = False,
                  features          = (),
                  period            = 1.0,
@@ -596,12 +595,23 @@ class Fl_mrcam_application:
 
         self.cameras                  = [None] * Ncameras
         self.image_view_groups        = [None] * Ncameras
-        self.flip_x_allcams           = flip_x_allcams
-        self.flip_y_allcams           = flip_y_allcams
         self.period                   = period
         self.Ncameras_seen_iframe     = dict()
         self.logged_image_from_iframe = dict()
         self.Nframes                  = Nframes
+
+        if display_flip is None:
+            self.flip_x_allcams = self.flip_y_allcams = (False,) * Ncameras
+        else:
+            def make_display_flip_one(display_flip):
+                s = set(display_flip)
+                return \
+                    ('x' in s,
+                     'y' in s)
+            flip_xy = [make_display_flip_one(d) for d in display_flip]
+            self.flip_x_allcams = [fxy[0] for fxy in flip_xy]
+            self.flip_y_allcams = [fxy[1] for fxy in flip_xy]
+            # flip_x_allcams and flip_y_allcams are boolean iterables of length args.camera
 
         self.Nimages_dropped = 0
 

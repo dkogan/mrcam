@@ -214,43 +214,44 @@ def parse_args():
 
     args = parser.parse_args()
 
-    mrcam_argparse.parse_args_postprocess(args,
-                                          Ncameras_expected = 2)
+    args_camera_shared, args_base, args = \
+        mrcam_argparse.parse_args_postprocess(parser, args,
+                                              Ncameras_expected = 2)
 
-    Ncameras = len(args.camera)
+    Ncameras = len(args_base['camera'])
     if Ncameras != 2:
         print("Exactly two cameras must be given", file=sys.stderr)
         sys.exit(1)
 
-    if args.pixels_per_deg is None:
-        args.pixels_per_deg = (-1, -1)
+    if args['pixels_per_deg'] is None:
+        args['pixels_per_deg'] = (-1, -1)
     else:
         try:
-            l = [float(x) for x in args.pixels_per_deg.split(',')]
+            l = [float(x) for x in args['pixels_per_deg'].split(',')]
             if len(l) < 1 or len(l) > 2:
                 raise
             for x in l:
                 if x == 0:
                     raise
-            args.pixels_per_deg = l
+            args['pixels_per_deg'] = l
         except:
             print("""Argument-parsing error:
   --pixels_per_deg requires "RESX,RESY" or "RESXY", where RES... is a value <0 or >0""",
                   file=sys.stderr)
             sys.exit(1)
 
-    if (args.az_fov_deg is None or \
-        args.el_fov_deg is None ):
+    if (args['az_fov_deg'] is None or \
+        args['el_fov_deg'] is None ):
         print("""Argument-parsing error:
   --az-fov-deg and --el-fov-deg are required""",
               file=sys.stderr)
         sys.exit(1)
 
-    return args
+    return args_camera_shared, args_base, args
 
 
 
-args = parse_args()
+args_camera_shared, args_base, args = parse_args()
 
 import numpy as np
 import numpysane as nps
@@ -360,8 +361,8 @@ class Fl_stereo_image(mrcam.Fl_mrcam_image):
 
         global imagersize
 
-        q00 = q - args.radius
-        q11 = q + args.radius
+        q00 = q - args['radius']
+        q11 = q + args['radius']
 
         if imagersize is None             or \
            np.any(q00 < 0)                or \
@@ -496,7 +497,7 @@ def stereo_procesing(*images,
             sys.exit(1)
 
     if len(images[0].shape) == 3 or len(images[1].shape) == 3:
-        if args.stereo_matcher == 'ELAS':
+        if args['stereo_matcher'] == 'ELAS':
             print("The ELAS matcher requires grayscale images",
                   file=sys.stderr)
             sys.exit(1)
@@ -508,7 +509,7 @@ def stereo_procesing(*images,
                    for image in images ]
 
 
-    if args.valid_intrinsics_region:
+    if args['valid_intrinsics_region']:
         for i in range(2):
             mrcal.annotate_image__valid_intrinsics_region(images[i], models[i])
 
@@ -516,7 +517,7 @@ def stereo_procesing(*images,
                                               rectification_maps[i]) \
                         for i in range(2)]
 
-    if args.stereo_matcher == 'SGBM':
+    if args['stereo_matcher'] == 'SGBM':
         # opencv barfs if I give it a color image and a monochrome image, so I
         # convert
         if len(images_rectified[0].shape) == 2 and \
@@ -530,7 +531,7 @@ def stereo_procesing(*images,
         else:
             disparity = stereo_sgbm.compute(*images_rectified)
 
-    elif args.stereo_matcher == 'ELAS':
+    elif args['stereo_matcher'] == 'ELAS':
 
         disparities = mrcal.stereo_matching_libelas(*images_rectified,
                                                     disparity_min = disparity_min,
@@ -538,7 +539,7 @@ def stereo_procesing(*images,
 
         disparity = disparities[0]
 
-    elif args.stereo_matcher == 'libsad5':
+    elif args['stereo_matcher'] == 'libsad5':
         disparity = correlator_sad5.compute(*images_rectified).astype(np.int16)
     else:
         raise("This is a bug")
@@ -549,21 +550,21 @@ def stereo_procesing(*images,
 
 
     stereo_widget.update_image(image_data = disparity_colored,
-                               flip_x     = args.flip_x_allcams[0],
-                               flip_y     = args.flip_y_allcams[0],)
+                               flip_x     = args_base['flip_x_allcams'][0],
+                               flip_y     = args_base['flip_y_allcams'][0],)
 
 
 
 
-if args.stereo_matcher == 'ELAS':
+if args['stereo_matcher'] == 'ELAS':
     if not hasattr(mrcal, 'stereo_matching_libelas'):
         print("ERROR: the ELAS stereo matcher isn't available. libelas must be installed, and enabled at compile-time with USE_LIBELAS=1. Pass '--stereo-matcher SGBM' instead", file=sys.stderr)
         sys.exit(1)
 
-if len(args.pixels_per_deg) == 2:
-    pixels_per_deg_az,pixels_per_deg_el = args.pixels_per_deg
+if len(args['pixels_per_deg']) == 2:
+    pixels_per_deg_az,pixels_per_deg_el = args['pixels_per_deg']
 else:
-    pixels_per_deg_az = pixels_per_deg_el = args.pixels_per_deg[0]
+    pixels_per_deg_az = pixels_per_deg_el = args['pixels_per_deg'][0]
 
 
 def openmodel(f):
@@ -574,17 +575,17 @@ def openmodel(f):
               file=sys.stderr)
         sys.exit(1)
 
-models = [openmodel(modelfilename) for modelfilename in args.models]
+models = [openmodel(modelfilename) for modelfilename in args['models']]
 
 models_rectified = \
     mrcal.rectified_system(models,
-                           az_fov_deg          = args.az_fov_deg,
-                           el_fov_deg          = args.el_fov_deg,
-                           az0_deg             = args.az0_deg,
-                           el0_deg             = args.el0_deg,
+                           az_fov_deg          = args['az_fov_deg'],
+                           el_fov_deg          = args['el_fov_deg'],
+                           az0_deg             = args['az0_deg'],
+                           el0_deg             = args['el0_deg'],
                            pixels_per_deg_az   = pixels_per_deg_az,
                            pixels_per_deg_el   = pixels_per_deg_el,
-                           rectification_model = args.rectification)
+                           rectification_model = args['rectification'])
 
 Rt_cam0_rect0 = \
     mrcal.compose_Rt( models          [0].extrinsics_Rt_fromref(),
@@ -596,13 +597,13 @@ Rt_cam1_rect1 = \
 
 rectification_maps = mrcal.rectification_maps(models, models_rectified)
 
-if args.stereo_matcher == 'SGBM':
+if args['stereo_matcher'] == 'SGBM':
     import cv2
 
 # Done with all the preliminaries. Run the stereo matching
-disparity_min,disparity_max = args.disparity_range
+disparity_min,disparity_max = args['disparity_range']
 
-if args.stereo_matcher == 'SGBM':
+if args['stereo_matcher'] == 'SGBM':
 
     # This is a hard-coded property of the OpenCV StereoSGBM implementation
     disparity_scale = 16
@@ -615,55 +616,55 @@ if args.stereo_matcher == 'SGBM':
     # I only add non-default args. StereoSGBM_create() doesn't like being given
     # None args
     kwargs_sgbm = dict()
-    if args.sgbm_p1 is not None:
-        kwargs_sgbm['P1']                = args.sgbm_p1
-    if args.sgbm_p2 is not None:
-        kwargs_sgbm['P2']                = args.sgbm_p2
-    if args.sgbm_disp12_max_diff is not None:
-        kwargs_sgbm['disp12MaxDiff']     = args.sgbm_disp12_max_diff
-    if args.sgbm_uniqueness_ratio is not None:
-        kwargs_sgbm['uniquenessRatio']   = args.sgbm_uniqueness_ratio
-    if args.sgbm_speckle_window_size is not None:
-        kwargs_sgbm['speckleWindowSize'] = args.sgbm_speckle_window_size
-    if args.sgbm_speckle_range is not None:
-        kwargs_sgbm['speckleRange']      = args.sgbm_speckle_range
-    if args.sgbm_mode is not None:
-        if   args.sgbm_mode == 'SGBM':
+    if args['sgbm_p1'] is not None:
+        kwargs_sgbm['P1']                = args['sgbm_p1']
+    if args['sgbm_p2'] is not None:
+        kwargs_sgbm['P2']                = args['sgbm_p2']
+    if args['sgbm_disp12_max_diff'] is not None:
+        kwargs_sgbm['disp12MaxDiff']     = args['sgbm_disp12_max_diff']
+    if args['sgbm_uniqueness_ratio'] is not None:
+        kwargs_sgbm['uniquenessRatio']   = args['sgbm_uniqueness_ratio']
+    if args['sgbm_speckle_window_size'] is not None:
+        kwargs_sgbm['speckleWindowSize'] = args['sgbm_speckle_window_size']
+    if args['sgbm_speckle_range'] is not None:
+        kwargs_sgbm['speckleRange']      = args['sgbm_speckle_range']
+    if args['sgbm_mode'] is not None:
+        if   args['sgbm_mode'] == 'SGBM':
             kwargs_sgbm['mode'] = cv2.StereoSGBM_MODE_SGBM
-        elif args.sgbm_mode == 'HH':
+        elif args['sgbm_mode'] == 'HH':
             kwargs_sgbm['mode'] = cv2.StereoSGBM_MODE_HH
-        elif args.sgbm_mode == 'HH4':
+        elif args['sgbm_mode'] == 'HH4':
             kwargs_sgbm['mode'] = cv2.StereoSGBM_MODE_HH4
-        elif args.sgbm_mode == 'SGBM_3WAY':
+        elif args['sgbm_mode'] == 'SGBM_3WAY':
             kwargs_sgbm['mode'] = cv2.StereoSGBM_MODE_SGBM_3WAY
         else:
             raise Exception("arg-parsing error. This is a bug. Please report")
 
     # blocksize is required, so I always pass it. There's a default set in
     # the argument parser, so this is never None
-    kwargs_sgbm['blockSize'] = args.sgbm_block_size
+    kwargs_sgbm['blockSize'] = args['sgbm_block_size']
 
     stereo_sgbm = \
         cv2.StereoSGBM_create(minDisparity      = disparity_min,
                               numDisparities    = num_disparities,
                               **kwargs_sgbm)
-elif args.stereo_matcher == 'ELAS':
+elif args['stereo_matcher'] == 'ELAS':
     disparity_scale = 1
-elif args.stereo_matcher == 'libsad5':
+elif args['stereo_matcher'] == 'libsad5':
     disparity_scale = 64
 
     correlator_sad5 = \
         sad5.dense(
-            corr_width            = args.correlator_size[0] if args.correlator_size is not None else None,
-            corr_height           = args.correlator_size[1] if args.correlator_size is not None else None,
+            corr_width            = args['correlator_size'][0] if args['correlator_size'] is not None else None,
+            corr_height           = args['correlator_size'][1] if args['correlator_size'] is not None else None,
             rectified_image_width = models_rectified[0].imagersize()[0],
             rectified_image_height= models_rectified[0].imagersize()[1],
             disp_min              = disparity_min,
             disp_max              = disparity_max,
-            lr_limit              = args.lr_limit,
-            do_write_diagnostics  = args.verbose,
-            prefilter_kernel_size = args.prefilter_kernel_size,
-            postfilter_blob_area  = args.postfilter_blob_area)
+            lr_limit              = args['lr_limit'],
+            do_write_diagnostics  = args_camera_shared['verbose'],
+            prefilter_kernel_size = args['prefilter_kernel_size'],
+            postfilter_blob_area  = args['postfilter_blob_area'])
 else:
     raise Exception("Getting here is a bug")
 
@@ -671,29 +672,12 @@ else:
 
 
 
+camera = args_base.pop('camera')
 fltk_application = \
-    Fl_stereo_application(args.args_camera_shared,
-                         args.camera,
-                         dims              = args.dims,
-                         init_commands      = args.init_commands,
-                         utcoffset_hours   = args.utcoffset_hours,
-                         flip_x_allcams    = args.flip_x_allcams,
-                         flip_y_allcams    = args.flip_y_allcams,
-                         unlock_panzoom    = args.unlock_panzoom,
-                         features          = args.features,
-                         period            = args.period,
-                         Nframes           = args.Nframes,
-
-                         title             = "mrcam stereo tool",
-
-                         # logging stuff
-                         logdir_write      = args.logdir,
-                         logdir_read       = args.replay,
-                         replay_from_frame = args.replay_from_frame,
-                         logformat         = args.logformat,
-                         force             = args.force,
-                         image_path_prefix = args.image_path_prefix,
-                         image_directory   = args.image_directory)
+    Fl_stereo_application(args_camera_shared,
+                          camera,
+                          title = "mrcam stereo tool",
+                          **args_base)
 
 
 try:

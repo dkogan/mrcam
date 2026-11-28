@@ -51,13 +51,11 @@ def parse_args():
 
     args = parser.parse_args()
 
-    mrcam_argparse.parse_args_postprocess(args,
-                                          Ncameras_expected=1)
-
-    return args
+    return mrcam_argparse.parse_args_postprocess(parser, args,
+                                                 Ncameras_expected=1)
 
 
-args = parse_args()
+args_camera_shared, args_base, args = parse_args()
 
 import time
 import numpy as np
@@ -188,11 +186,11 @@ class Fl_focus_image(mrcam.Fl_mrcam_image):
         if imagersize is None:
             return 1
 
-        if args.radius is None:
-            args.radius = min(radius_default, int(imagersize[0]/radius_ratio_of_width_max))
-        args.radius = int(args.radius + 0.5) # round
-        q00 = q - args.radius
-        q11 = q + args.radius
+        if args['radius'] is None:
+            args['radius'] = min(radius_default, int(imagersize[0]/radius_ratio_of_width_max))
+        args['radius'] = int(args['radius'] + 0.5) # round
+        q00 = q - args['radius']
+        q11 = q + args['radius']
 
         if np.any(q00 < 0)                or \
            np.any(q11 < 0)                or \
@@ -262,7 +260,7 @@ class Fl_focus_application(mrcam.Fl_mrcam_application):
                                            W_image_views//2,
                                            H_image_views,
                                            ymin = 0,
-                                           _xrange=(-args.plot_history,0)
+                                           _xrange=(-args['plot_history'],0)
                                            )
 
         self.image_views.end()
@@ -270,29 +268,12 @@ class Fl_focus_application(mrcam.Fl_mrcam_application):
 
 
 
+camera = args_base.pop('camera')
 fltk_application = \
-    Fl_focus_application(args.args_camera_shared,
-                         args.camera,
-                         dims              = args.dims,
-                         init_commands      = args.init_commands,
-                         utcoffset_hours   = args.utcoffset_hours,
-                         flip_x_allcams    = args.flip_x_allcams,
-                         flip_y_allcams    = args.flip_y_allcams,
-                         unlock_panzoom    = args.unlock_panzoom,
-                         features          = args.features,
-                         period            = args.period,
-                         Nframes           = args.Nframes,
-
-                         title             = "mrcam focus tool",
-
-                         # logging stuff
-                         logdir_write      = args.logdir,
-                         logdir_read       = args.replay,
-                         replay_from_frame = args.replay_from_frame,
-                         logformat         = args.logformat,
-                         force             = args.force,
-                         image_path_prefix = args.image_path_prefix,
-                         image_directory   = args.image_directory)
+    Fl_focus_application(args_camera_shared,
+                         camera,
+                         title = "mrcam focus tool",
+                         **args_base)
 
 
 try:
