@@ -570,8 +570,8 @@ class Fl_mrcam_application:
                  Nframes           = None,
 
                  # logging stuff
-                 logdir_write,
-                 logdir_read,
+                 logdir,
+                 replay,
                  replay_from_frame,
                  logformat,
                  force,
@@ -586,8 +586,8 @@ class Fl_mrcam_application:
         Ncameras = len(camera_names)
 
         self.log_readwrite_init(camera_names,
-                                logdir_write      = logdir_write,
-                                logdir_read       = logdir_read,
+                                logdir            = logdir,
+                                replay            = replay,
                                 replay_from_frame = replay_from_frame,
                                 logformat         = logformat,
                                 force             = force,
@@ -605,7 +605,7 @@ class Fl_mrcam_application:
 
         self.Nimages_dropped = 0
 
-        if self.logdir_read is None:
+        if self.replay is None:
             # I init each camera. If we're sending the TTYS0 trigger signal, I want all
             # the cameras to be ready when the trigger comes in. Thus the LAST camera
             # will send the trigger; I set the rest to EXTERNAL triggering in that case
@@ -650,7 +650,7 @@ class Fl_mrcam_application:
                                                                   period = None)
         self.window.show()
 
-        if self.logdir_read is None:
+        if self.replay is None:
             # request the initial frame; will recur in image_callback
             for image_view_group in self.image_view_groups:
                 image_view_group.camera.request()
@@ -662,17 +662,17 @@ class Fl_mrcam_application:
     def log_readwrite_init(self,
                            camera_names,
                            *,
-                           logdir_read,
+                           replay,
                            replay_from_frame,
-                           logdir_write,
+                           logdir,
                            logformat,
                            force,
                            image_path_prefix,
                            image_directory):
 
-        self.logdir_read       = logdir_read
+        self.replay            = replay
         self.replay_from_frame = replay_from_frame
-        self.logdir_write      = logdir_write
+        self.logdir            = logdir
         self.logformat         = logformat
         self.image_path_prefix = image_path_prefix
         self.image_directory   = image_directory
@@ -681,13 +681,13 @@ class Fl_mrcam_application:
         self.file_log      = None
         self.logged_images = None
 
-        if logdir_read is not None and \
-           logdir_write is not None:
-            raise Exception("logdir_read and logdir_write are exclusive. parse_args_postprocess() should have checked this")
+        if replay is not None and \
+           logdir is not None:
+            raise Exception("replay and logdir are exclusive. parse_args_postprocess() should have checked this")
 
         Ncameras = len(camera_names)
 
-        if logdir_read is not None:
+        if replay is not None:
 
             ### we're reading a log
 
@@ -696,7 +696,7 @@ class Fl_mrcam_application:
             #   https://notes.secretsauce.net/notes/2024/07/02_vnlogslurp-with-non-numerical-data.html
             import vnlog
 
-            path = f"{logdir_read}/images.vnl"
+            path = f"{replay}/images.vnl"
             max_len_imagepath = 128
 
             dtype = np.dtype([ ('time',      float),
@@ -763,7 +763,7 @@ class Fl_mrcam_application:
             # Great. We have a dense set. We're done!
             self.logged_images = log
 
-        elif logdir_write is not None:
+        elif logdir is not None:
             ### we're writing a log
 
             # Logic is exactly the same as in mrcam-test.c; please consolidate
@@ -775,24 +775,24 @@ class Fl_mrcam_application:
                     raise
                 return False
 
-            if not os.path.exists(logdir_write):
+            if not os.path.exists(logdir):
                 try:
-                    os.mkdir(logdir_write)
+                    os.mkdir(logdir)
                 except Exception as e:
-                    print(f"Error: could not mkdir requested logdir_write '{logdir_write}': {e}",
+                    print(f"Error: could not mkdir requested logdir '{logdir}': {e}",
                           file=sys.stderr)
                     sys.exit(1)
-            elif not os.path.isdir(logdir_write):
-                print(f"Error: requested logdir_write '{logdir_write}' is a FILE on disk. It should be an empty directory (that we will write to) or it shouldn't exist (we will create the directory)",
+            elif not os.path.isdir(logdir):
+                print(f"Error: requested logdir '{logdir}' is a FILE on disk. It should be an empty directory (that we will write to) or it shouldn't exist (we will create the directory)",
                       file=sys.stderr)
                 sys.exit(1)
             else:
-                if not force and not isdirempty(logdir_write):
-                    print(f"Error: requested logdir_write '{logdir_write}' is a non-empty directory. It should be an empty directory (that we will write to) or it shouldn't exist (we will create the directory)",
+                if not force and not isdirempty(logdir):
+                    print(f"Error: requested logdir '{logdir}' is a non-empty directory. It should be an empty directory (that we will write to) or it shouldn't exist (we will create the directory)",
                       file=sys.stderr)
                     sys.exit(1)
 
-            path = f"{logdir_write}/images.vnl"
+            path = f"{logdir}/images.vnl"
             try:
                 self.file_log = open(path, "w")
             except Exception as e:
@@ -880,7 +880,7 @@ class Fl_mrcam_application:
                 self.time_slider_widget.bounds(0, 0)
                 self.time_slider_widget.value(0)
             # if live-updating we color the slider green
-            if self.logdir_write is not None:
+            if self.logdir is not None:
                 self.time_slider_widget.color(FL_GREEN)
             self.time_slider_widget.callback( \
                 lambda *args: \
@@ -982,7 +982,7 @@ class Fl_mrcam_application:
         self.update_all_images_from_replay()
 
         # if live-updating we color the slider green
-        if self.logdir_write is not None:
+        if self.logdir is not None:
             if int(self.time_slider_widget.value()) == int(self.time_slider_widget.maximum()):
                 self.time_slider_widget.color(FL_GREEN)
             else:
@@ -1054,7 +1054,7 @@ we will do that ourselves, set frame['buffer'] to None)
                       file=sys.stderr)
                 self.Nimages_dropped += 1
             time_slider_at_max = False
-            if self.logdir_write is not None:
+            if self.logdir is not None:
 
                 time_slider_now = int(self.time_slider_widget.value())
                 time_slider_at_max = \
@@ -1077,7 +1077,7 @@ we will do that ourselves, set frame['buffer'] to None)
 
                 # write image to disk
                 filename = f"frame{iframe:05d}-cam{icam}.{self.logformat}"
-                path = f"{self.logdir_write}/{filename}"
+                path = f"{self.logdir}/{filename}"
 
                 if image is None:
                     self.write_logline(f"{timestamp:.3f} {iframe} {icam} -")
@@ -1094,7 +1094,7 @@ we will do that ourselves, set frame['buffer'] to None)
                     self.logged_image_from_iframe[iframe]['imagepath'][icam] = path
                     # Otherwise, leave at None
 
-            if self.logdir_write is None or time_slider_at_max:
+            if self.logdir is None or time_slider_at_max:
                 self.image_view_groups[icam].image_widget.update(image = image)
 
                 self.image_view_groups[icam].sync_feature_widgets()
@@ -1155,7 +1155,7 @@ we will do that ourselves, set frame['buffer'] to None)
         if path is None or path == '-':
             return None
 
-        if self.logdir_write is not None:
+        if self.logdir is not None:
             # We're logging; we already have the full path
             return path
 
@@ -1166,8 +1166,8 @@ we will do that ourselves, set frame['buffer'] to None)
         if path[0] != '/':
             # The image filename has a relative path. I want it to be
             # relative to the log directory
-            if self.logdir_read is not None:
-                return f"{self.logdir_read}/{path}"
+            if self.replay is not None:
+                return f"{self.replay}/{path}"
             raise Exception("We're replaying but both logdir and replay are None. This is a bug")
 
         return path
