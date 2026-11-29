@@ -552,8 +552,7 @@ class Fl_mrcam_image_group(Fl_Group):
 class Fl_mrcam_application:
 
     def __init__(self,
-                 args_camera_shared,
-                 camera_names,
+                 camera, # The camera IDs
                  *,
                  dims            = None,
                  init_commands   = None,
@@ -579,12 +578,17 @@ class Fl_mrcam_application:
 
                  # Custom classes
                  Fl_mrcam_image_group_custom = Fl_mrcam_image_group,
-                 Fl_mrcam_image_custom       = Fl_mrcam_image
+                 Fl_mrcam_image_custom       = Fl_mrcam_image,
+
+                 args_camera_shared,
+
+                 # Ignore any extra arguments. The argument parsing may pass some
+                 **kwargs
                  ):
 
-        Ncameras = len(camera_names)
+        Ncameras = len(camera)
 
-        self.log_readwrite_init(camera_names,
+        self.log_readwrite_init(camera,
                                 logdir            = logdir,
                                 replay            = replay,
                                 replay_from_frame = replay_from_frame,
@@ -620,7 +624,7 @@ class Fl_mrcam_application:
             # the cameras to be ready when the trigger comes in. Thus the LAST camera
             # will send the trigger; I set the rest to EXTERNAL triggering in that case
             args_camera_shared = dict(args_camera_shared) # make a copy
-            for i,name in reversed(list(enumerate(camera_names))):
+            for i,name in reversed(list(enumerate(camera))):
                 self.cameras[i] = \
                     mrcam.camera(name = name,
                                  dims          = dims[i]          if dims          is not None else None,

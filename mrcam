@@ -29,17 +29,14 @@ def parse_args():
     return parser.parse_args()
 
 
-args_camera_shared, args_base, args = parse_args()
+args = parse_args()
 
 
 import mrcam_fltk as mrcam
 from fltk import *
 
-camera = args_base.pop('camera')
 fltk_application = \
-    mrcam.Fl_mrcam_application(args_camera_shared,
-                               camera,
-                               **args_base)
+    mrcam.Fl_mrcam_application(**vars(args))
 
 try:
     run_and_wait_available_with_default_sigint_handler = fltk.pyfltk_features['run_and_wait_available_with_default_sigint_handler']

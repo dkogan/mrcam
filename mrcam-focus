@@ -50,7 +50,7 @@ def parse_args():
     return parser.parse_args()
 
 
-args_camera_shared, args_base, args = parse_args()
+args = parse_args()
 
 import time
 import numpy as np
@@ -263,12 +263,9 @@ class Fl_focus_application(mrcam.Fl_mrcam_application):
 
 
 
-camera = args_base.pop('camera')
 fltk_application = \
-    Fl_focus_application(args_camera_shared,
-                         camera,
-                         title = "mrcam focus tool",
-                         **args_base)
+    Fl_focus_application(title = "mrcam focus tool",
+                         **vars(args))
 
 
 try:

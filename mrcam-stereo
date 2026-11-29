@@ -210,7 +210,7 @@ def parse_args():
                         capture the images. Both intrinsics and extrinsics are
                         used''')
 
-    args_camera_shared, args_base, args = parser.parse_args()
+    args = parser.parse_args()
 
     Ncameras = len(args_base['camera'])
     if Ncameras != 2:
@@ -666,12 +666,9 @@ else:
 
 
 
-camera = args_base.pop('camera')
 fltk_application = \
-    Fl_stereo_application(args_camera_shared,
-                          camera,
-                          title = "mrcam stereo tool",
-                          **args_base)
+    Fl_stereo_application(title = "mrcam stereo tool",
+                          **vars(args))
 
 
 try:

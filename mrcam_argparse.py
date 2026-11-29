@@ -341,15 +341,9 @@ class ArgumentParser(argparse.ArgumentParser):
             gather_per_camera_list('init_commands')
 
 
-        # Build and return 3 non-intersecting argument dicts.
-        #
-        # args_base:          common options (from add_common_cmd_options()) minus camera-shared keys
-        #
-        # args_camera_shared: camera params passed directly to mrcam.camera(); these
-        #                     must match keywords[] in camera_init() in
-        #                     mrcam-pywrap.c WITHOUT the "name" field
-        #
-        # args_custom:        everything else (tool-specific); not actually returning this
+        # I separate out args_camera_shared. These are camera params passed
+        # directly to mrcam.camera(); these must match keywords[] in
+        # camera_init() in mrcam-pywrap.c WITHOUT the "name" field
         keys_camera_shared = \
             set(("pixfmt",
                  "acquisition_mode",
@@ -357,11 +351,10 @@ class ArgumentParser(argparse.ArgumentParser):
                  "time_decimation_factor",
                  "Nbuffers",
                  "verbose"))
-        args_camera_shared = dict()
-        args_base          = dict()
+        args.args_camera_shared = dict()
 
         for k, v in vars(args).items():
-            if   k in keys_camera_shared:             args_camera_shared[k] = getattr(args, k, None)
-            elif k not in self.__destinations_custom: args_base         [k] = getattr(args, k)
+            if k in keys_camera_shared:
+                args.args_camera_shared[k] = getattr(args, k, None)
 
-        return args_camera_shared, args_base, args
+        return args
