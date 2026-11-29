@@ -349,7 +349,7 @@ class ArgumentParser(argparse.ArgumentParser):
         #                     must match keywords[] in camera_init() in
         #                     mrcam-pywrap.c WITHOUT the "name" field
         #
-        # args_custom:        everything else (tool-specific)
+        # args_custom:        everything else (tool-specific); not actually returning this
         keys_camera_shared = \
             set(("pixfmt",
                  "acquisition_mode",
@@ -359,11 +359,9 @@ class ArgumentParser(argparse.ArgumentParser):
                  "verbose"))
         args_camera_shared = dict()
         args_base          = dict()
-        args_custom        = dict()
 
         for k, v in vars(args).items():
-            if   k in keys_camera_shared:         args_camera_shared[k] = getattr(args, k, None)
-            elif k in self.__destinations_custom: args_custom       [k] = getattr(args, k)
-            else:                                 args_base         [k] = getattr(args, k)
+            if   k in keys_camera_shared:             args_camera_shared[k] = getattr(args, k, None)
+            elif k not in self.__destinations_custom: args_base         [k] = getattr(args, k)
 
-        return args_camera_shared, args_base, args_custom
+        return args_camera_shared, args_base, args
