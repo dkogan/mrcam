@@ -210,9 +210,9 @@ def parse_args_postprocess(parser, args,
 
 
     #### normalize args.camera into an iterable of camera IDs Ncameras_expected
-    #### long. This will always be an interable of at least length 1. We handle
+    #### long. This will always be an iterable of at least length 1. We handle
     #### replay differently because we accept ranges (like "0-2") where each
-    #### token repreesnts multiple cameras
+    #### token represents multiple cameras
     if args.replay is not None:
         def camera_for_replay(s):
             if s is None:
