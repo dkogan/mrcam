@@ -57,8 +57,9 @@ def parse_args():
 
 
     parser = \
-        argparse.ArgumentParser(description = __doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+        mrcam_argparse.ArgumentParser(description = __doc__,
+                                      formatter_class=argparse.RawDescriptionHelpFormatter,
+                                      Ncameras_expected = 2)
 
 
     ######## geometry and rectification system parameters
@@ -209,14 +210,7 @@ def parse_args():
                         capture the images. Both intrinsics and extrinsics are
                         used''')
 
-    mrcam_argparse.add_common_cmd_options(parser,
-                                          Ncameras_expected = 2)
-
-    args = parser.parse_args()
-
-    args_camera_shared, args_base, args = \
-        mrcam_argparse.parse_args_postprocess(parser, args,
-                                              Ncameras_expected = 2)
+    args_camera_shared, args_base, args = parser.parse_args()
 
     Ncameras = len(args_base['camera'])
     if Ncameras != 2:

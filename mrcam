@@ -24,12 +24,9 @@ import mrcam_argparse
 def parse_args():
 
     parser = \
-        argparse.ArgumentParser(description = __doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
-
-    mrcam_argparse.add_common_cmd_options(parser)
-    args = parser.parse_args()
-    return mrcam_argparse.parse_args_postprocess(parser, args)
+        mrcam_argparse.ArgumentParser(description = __doc__,
+                                      formatter_class=argparse.RawDescriptionHelpFormatter)
+    return parser.parse_args()
 
 
 args_camera_shared, args_base, args = parse_args()

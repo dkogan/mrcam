@@ -30,8 +30,9 @@ radius_ratio_of_width_max = 32 # radius at most W/32
 def parse_args():
 
     parser = \
-        argparse.ArgumentParser(description = __doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+        mrcam_argparse.ArgumentParser(description = __doc__,
+                                      formatter_class=argparse.RawDescriptionHelpFormatter,
+                                      Ncameras_expected = 1)
 
     parser.add_argument('--radius',
                         type=float,
@@ -46,13 +47,7 @@ def parse_args():
                         help='''The width of the sharpness plot. If omitted,
                         defaults to 30 seconds''')
 
-    mrcam_argparse.add_common_cmd_options(parser,
-                                          Ncameras_expected=1)
-
-    args = parser.parse_args()
-
-    return mrcam_argparse.parse_args_postprocess(parser, args,
-                                                 Ncameras_expected=1)
+    return parser.parse_args()
 
 
 args_camera_shared, args_base, args = parse_args()
