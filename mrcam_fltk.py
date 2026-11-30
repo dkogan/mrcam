@@ -1185,3 +1185,21 @@ we will do that ourselves, set frame['buffer'] to None)
             raise Exception("We're replaying but both logdir and replay are None. This is a bug")
 
         return path
+
+def run():
+    r'''Wrapper for Fl.run()
+
+    If we're using a recent-enough pyfltk, use run_with_default_sigint_handler()
+
+    '''
+
+    try:
+        run_and_wait_available_with_default_sigint_handler = fltk.pyfltk_features['run_and_wait_available_with_default_sigint_handler']
+    except:
+        run_and_wait_available_with_default_sigint_handler = False
+    if run_and_wait_available_with_default_sigint_handler:
+        # makes Ctrl-C work.
+        Fl.run_with_default_sigint_handler()
+    else:
+        Fl.run()
+
