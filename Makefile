@@ -29,7 +29,8 @@ CCXXFLAGS += -Wno-missing-field-initializers -Wno-unused-variable -Wno-unused-pa
 CCXXFLAGS += -Wno-cast-function-type
 
 # For the equalization
-clahe.o: CCXXFLAGS += -I/usr/include/opencv4
+CXXFLAGS_CV := $(shell pkg-config --cflags opencv4 2>/dev/null || pkg-config --cflags opencv5 2>/dev/null || pkg-config --cflags opencv 2>/dev/null)
+clahe.o: CCXXFLAGS += $(CXXFLAGS_CV)
 LDLIBS             += -lopencv_imgproc -lopencv_core
 
 
