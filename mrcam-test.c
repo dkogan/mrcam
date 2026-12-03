@@ -25,6 +25,7 @@ typedef struct { int width,height; } dimensions_t;
     _(int,                      Nframes,                Nframes,                1,                                   required_argument, " N",                  'N',     "N:") \
     _(const char*,              logdir,                 logdir,                 NULL,                                required_argument, " DIR",                'l',     "l:") \
     _(const char*,              logformat,              logformat,              "png",                               required_argument, " FORMAT",             'L',     "L:" ) \
+    _(bool,                     force,                  force,                  false,                               no_argument,       ,                      'F',     "")  \
     _(double,                   period,                 period,                 1.0,                                 required_argument, " PERIOD_SEC",         'T',     "T:") \
     /* The default pixel format is MONO_*. Should match the one in camera_init() in mrcam-pywrap.c */ \
     _(mrcam_pixfmt_t,           pixfmt,                 pixfmt,                 MRCAM_PIXFMT_MONO_8,                 required_argument, " PIXELFORMAT",        'F',     ""  ) \
@@ -306,7 +307,7 @@ static bool is_dirempty_and_no_error(const char *d)
     return result;
 }
 
-static bool check_or_create_logdir(const char* logdir)
+static bool check_or_create_logdir(const char* logdir, const bool force)
 {
     struct stat st;
     if( 0 != stat(logdir, &st)) {
@@ -322,7 +323,7 @@ static bool check_or_create_logdir(const char* logdir)
         MSG("Error: requested logdir '%s' is a FILE on disk. It should be an empty directory (that we will write to) or it shouldn't exist (we will create the directory)", logdir);
         return false;
     }
-    else if (!is_dirempty_and_no_error(logdir))
+    else if (!force && !is_dirempty_and_no_error(logdir))
     {
         MSG("Error: requested logdir '%s' is a non-empty directory or an error occurred. It should be an empty directory (that we will write to) or it shouldn't exist (we will create the directory)", logdir);
         return false;
@@ -341,7 +342,7 @@ int main(int argc, char **argv)
                argc, argv);
 
     // Logic is the same as in mrcam_fltk.py in log_readwrite_init(). Please consolidate
-    if(!check_or_create_logdir(options.logdir))
+    if(!check_or_create_logdir(options.logdir, options.force))
         return 1;
 
     omp_set_num_threads(options.Ncameras);
