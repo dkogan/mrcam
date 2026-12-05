@@ -9,11 +9,13 @@
 
 static inline const char* _mrcam_device_id(const mrcam_t* ctx)
 {
-    if(ctx         == NULL) return "UNKNOWN (ctx==NULL)";
-    if(ctx->camera == NULL) return "UNKNOWN (ctx->camera==NULL)";
+    if(ctx         == NULL) return "-";
+    if(ctx->camera == NULL) return "-";
     const char* device_id = arv_camera_get_device_id(ctx->camera,NULL);
-    if(device_id == NULL) return "UNKNOWN (arv_camera_get_device_id() failed)";
-    return device_id;
+    if(device_id != NULL) return device_id;
+    const char* serial_number = arv_camera_get_device_serial_number(ctx->camera,NULL);
+    if(serial_number != NULL) return serial_number;
+    return "-";
 }
 
 #define try(expr, ...) do {                                     \
