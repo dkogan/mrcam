@@ -31,6 +31,29 @@
     ArvStream** stream  __attribute__((unused)) = (ArvStream**)(&(ctx)->stream);
 
 
+typedef struct
+{
+    gint n_input_buffers;
+    gint n_output_buffers;
+    gint n_buffer_filling;
+} n_buffers_t;
+static void get_n_buffers(ArvStream* stream,
+                          n_buffers_t* n_buffers)
+{
+    n_buffers->n_buffer_filling = -1;
+
+#if !ARAVIS_CHECK_VERSION(0,9,0)
+    arv_stream_get_n_buffers(stream,
+                             &n_buffers->n_input_buffers,
+                             &n_buffers->n_output_buffers);
+#else
+    arv_stream_get_n_owned_buffers(stream,
+                                   &n_buffers->n_input_buffers,
+                                   &n_buffers->n_output_buffers,
+                                   &n_buffers->n_buffer_filling);
+#endif
+}
+
 
 mrcam_output_type_t mrcam_output_type(mrcam_pixfmt_t pixfmt)
 {
@@ -1028,29 +1051,6 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
             MSG("ARV_STREAM_CALLBACK_TYPE_EXIT");
         break;
     }
-}
-
-typedef struct
-{
-    gint n_input_buffers;
-    gint n_output_buffers;
-    gint n_buffer_filling;
-} n_buffers_t;
-static void get_n_buffers(ArvStream* stream,
-                          n_buffers_t* n_buffers)
-{
-    n_buffers->n_buffer_filling = -1;
-
-#if !ARAVIS_CHECK_VERSION(0,9,0)
-    arv_stream_get_n_buffers(stream,
-                             &n_buffers->n_input_buffers,
-                             &n_buffers->n_output_buffers);
-#else
-    arv_stream_get_n_owned_buffers(stream,
-                                   &n_buffers->n_input_buffers,
-                                   &n_buffers->n_output_buffers,
-                                   &n_buffers->n_buffer_filling);
-#endif
 }
 
 bool mrcam_request( // in
