@@ -929,8 +929,7 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
     // set up to work synchronously, so no locking of any sort should be needed.
     // We'll see if that happens also
 
-
-
+    DEFINE_INTERNALS(ctx);
 
     if(ctx->verbose)
     {
@@ -949,27 +948,12 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
 #undef CHECK_AND_EXIT
 #undef ARV_STREAM_CALLBACK_TYPE_LIST
 
-        DEFINE_INTERNALS(ctx);
-
         n_buffers_t n_buffers;
         get_n_buffers(*stream, &n_buffers);
         MSG("n_input_buffers,n_output_buffers,n_buffer_filling = %d,%d,%d",
             n_buffers.n_input_buffers,n_buffers.n_output_buffers,n_buffers.n_buffer_filling);
     }
 
-
-
-
-    if(ctx->active_callback == NULL)
-    {
-        // Nothing to do. This CAN happen if we're capturing continuously: the
-        // frames are coming in without us explicitly asking for each one, so we
-        // might not be ready to do anything with the frame yet
-
-        if(ctx->verbose)
-            MSG("Nothing to do: user active_callback==NULL");
-        return;
-    }
 
 
     switch (type)
@@ -1001,29 +985,38 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
                 (ctx->time_decimation_factor <= 1) ||
                 (++ctx->time_decimation_index == ctx->time_decimation_factor);
 
-            ArvBuffer* buffer_popped;
-            receive_image(NULL, &buffer_popped,
-                          on_decimation ? &image           : NULL,
-                          on_decimation ? &image_undecoded : NULL,
-                          0, ctx);
-
             // On error image is {0}, which indicates an error. We invoke the
             // callback regardless. I want to make sure that the caller can be
             // sure to expect ONE callback with each request
             if(on_decimation)
             {
-                // It's the callback's responsibility to push the buffer back
-                // when it's done. I don't arv_stream_push_buffer() right after
-                // the active_callback() here because active_callback() may want
-                // to do something with the buffer asynchronously, and the
-                // buffer may still be used then
-                if(ctx->verbose)
-                    MSG("calling the active_callback()");
-                ctx->active_callback(image,
-                                     image_undecoded,
-                                     buffer_popped,
-                                     ctx->timestamp_start_buffer_us,
-                                     ctx->active_callback_cookie);
+                if(ctx->active_callback != NULL)
+                {
+                    ArvBuffer* buffer_popped;
+                    receive_image(NULL, &buffer_popped,
+                                  &image,
+                                  &image_undecoded,
+                                  0, ctx);
+
+                    // It's the callback's responsibility to push the buffer back
+                    // when it's done. I don't arv_stream_push_buffer() right after
+                    // the active_callback() here because active_callback() may want
+                    // to do something with the buffer asynchronously, and the
+                    // buffer may still be used then
+                    if(ctx->verbose)
+                        MSG("calling the active_callback()");
+                    ctx->active_callback(image,
+                                         image_undecoded,
+                                         buffer_popped,
+                                         ctx->timestamp_start_buffer_us,
+                                         ctx->active_callback_cookie);
+                }
+                else
+                {
+                    if(ctx->verbose)
+                        MSG("No active_callback(); doing nothing");
+                }
+
                 ctx->time_decimation_index = 0;
 
                 // If we're not persistent, we got the frame, the callback was
@@ -1037,16 +1030,19 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
             }
             else
             {
-                if(ctx->verbose)
-                    MSG("off-decimation. NOT calling the active_callback()");
-                mrcam_push_buffer((void**)&buffer_popped, ctx);
-
                 // External triggering or whatever else. New frame requests
                 // happen here
                 if(ctx->active_callback_off_decimation != NULL)
+                {
+                    if(ctx->verbose)
+                        MSG("off-decimation. NOT calling the active_callback()");
+
+                    ArvBuffer* buffer_popped = arv_stream_pop_buffer(*stream);
+                    mrcam_push_buffer((void**)&buffer_popped, ctx);
                     ctx->active_callback_off_decimation((mrcal_image_uint8_t){},
                                                         (mrcal_image_uint8_t){},
                                                         NULL,0,ctx->active_callback_cookie);
+                }
             }
         }
 
