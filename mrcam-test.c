@@ -342,7 +342,7 @@ int main(int argc, char **argv)
                argc, argv);
 
     // Logic is the same as in mrcam_fltk.py in log_readwrite_init(). Please consolidate
-    if(!check_or_create_logdir(options.logdir, options.force))
+    if(options.logdir != NULL && !check_or_create_logdir(options.logdir, options.force))
         return 1;
 
     omp_set_num_threads(options.Ncameras);
