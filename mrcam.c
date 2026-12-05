@@ -929,6 +929,37 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
     // set up to work synchronously, so no locking of any sort should be needed.
     // We'll see if that happens also
 
+
+
+
+    if(ctx->verbose)
+    {
+#define ARV_STREAM_CALLBACK_TYPE_LIST(_)        \
+        _(INIT)                                 \
+        _(START_BUFFER)                         \
+        _(BUFFER_DONE)                          \
+        _(EXIT)
+#define CHECK_AND_EXIT(w) case ARV_STREAM_CALLBACK_TYPE_ ## w: MSG("ARV_STREAM_CALLBACK_TYPE_" #w); break;
+        switch(type)
+        {
+            ARV_STREAM_CALLBACK_TYPE_LIST(CHECK_AND_EXIT)
+        default:
+            MSG("Unknown ARV_STREAM_CALLBACK_TYPE_xxx = %d", type);
+        }
+#undef CHECK_AND_EXIT
+#undef ARV_STREAM_CALLBACK_TYPE_LIST
+
+        DEFINE_INTERNALS(ctx);
+
+        n_buffers_t n_buffers;
+        get_n_buffers(*stream, &n_buffers);
+        MSG("n_input_buffers,n_output_buffers,n_buffer_filling = %d,%d,%d",
+            n_buffers.n_input_buffers,n_buffers.n_output_buffers,n_buffers.n_buffer_filling);
+    }
+
+
+
+
     if(ctx->active_callback == NULL)
     {
         // Nothing to do. This CAN happen if we're capturing continuously: the
@@ -936,26 +967,7 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
         // might not be ready to do anything with the frame yet
 
         if(ctx->verbose)
-        {
-
-#define ARV_STREAM_CALLBACK_TYPE_LIST(_)            \
-            _(INIT)                                 \
-            _(START_BUFFER)                         \
-            _(BUFFER_DONE)                          \
-            _(EXIT)
-
-#define CHECK_AND_EXIT(w) case ARV_STREAM_CALLBACK_TYPE_ ## w: MSG("ARV_STREAM_CALLBACK_TYPE_" #w); break;
-            switch(type)
-            {
-                ARV_STREAM_CALLBACK_TYPE_LIST(CHECK_AND_EXIT)
-                    default:
-                MSG("unknown type!");
-            }
-
-#undef CHECK_AND_EXIT
-
             MSG("Nothing to do: user active_callback==NULL");
-        }
         return;
     }
 
@@ -964,15 +976,11 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
     {
     case ARV_STREAM_CALLBACK_TYPE_INIT:
         TIMESTAMP();
-        if(ctx->verbose)
-            MSG("ARV_STREAM_CALLBACK_TYPE_INIT: Stream thread started");
         /* Here you may want to change the thread priority arv_make_thread_realtime() or
          * arv_make_thread_high_priority() */
         break;
     case ARV_STREAM_CALLBACK_TYPE_START_BUFFER:
         TIMESTAMP();
-        if(ctx->verbose)
-            MSG("ARV_STREAM_CALLBACK_TYPE_START_BUFFER: The first packet of a new frame was received");
         ctx->timestamp_start_buffer_us = gettimeofday_uint64();
         break;
     case ARV_STREAM_CALLBACK_TYPE_BUFFER_DONE:
@@ -986,9 +994,6 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
          * Or use the buffer here. We need to pull it, process it, then push it
          * back for reuse by the stream receiving thread */
         {
-            if(ctx->verbose)
-                MSG("ARV_STREAM_CALLBACK_TYPE_BUFFER_DONE");
-
             mrcal_image_uint8_t image; // specific image type may not be right; it doesn't matter
             mrcal_image_uint8_t image_undecoded;
 
@@ -1047,8 +1052,6 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
 
         break;
     case ARV_STREAM_CALLBACK_TYPE_EXIT:
-        if(ctx->verbose)
-            MSG("ARV_STREAM_CALLBACK_TYPE_EXIT");
         break;
     }
 }
