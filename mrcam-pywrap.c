@@ -76,6 +76,12 @@ typedef struct {
     pthread_t threads_save[10];
 } camera;
 
+// List of all initialized cameras. I register an atexit() handler to clean all
+// these up carefully to make sure that we don't truncate any images being
+// logged. The normal python cleanup mechanisms aren't sufficient
+static camera* extant_cameras[32];
+static int     Nextant_cameras;
+
 // The structure being sent over the pipe when an image is received
 typedef struct
 {
@@ -149,6 +155,14 @@ static bool string_from_pystring__leave_if_null_or_none(// out
 }
 
 static void* thread_save(void* cookie);
+static void  ensure_saves_complete(camera* self);
+
+static void ensure_saves_complete_all_atexit(void)
+{
+    for(int i=0; i<Nextant_cameras; i++)
+        if(extant_cameras[i] != NULL)
+            ensure_saves_complete(extant_cameras[i]);
+}
 
 static int
 camera_init(camera* self, PyObject* args, PyObject* kwargs)
@@ -339,6 +353,22 @@ camera_init(camera* self, PyObject* args, PyObject* kwargs)
             goto done;
         }
 
+    if(Nextant_cameras < (int)(sizeof(extant_cameras)/sizeof(extant_cameras[0])))
+        extant_cameras[Nextant_cameras++] = self;
+    else
+    {
+        MSG("WARNING: exceeded size of extant_cameras[%d]. This camera will not be cleaned-up in atexit(), and its images being written at shutdown might be truncated",
+             (int)(sizeof(extant_cameras)/sizeof(extant_cameras[0])));
+    }
+
+    static bool atexit_registered = false;
+    if(!atexit_registered)
+    {
+        if(0 != Py_AtExit(ensure_saves_complete_all_atexit))
+            MSG("WARNING: Py_AtExit() failed. Cameras will not be cleaned-up in atexit(), and images being written at shutdown might be truncated");
+        atexit_registered = true;
+    }
+
     result = 0;
 
  done:
@@ -346,28 +376,35 @@ camera_init(camera* self, PyObject* args, PyObject* kwargs)
     return result;
 }
 
-static void camera_dealloc(camera* self)
+static void ensure_saves_complete(camera* self)
 {
+    if(self->pipe_save[PIPE_FD_WRITE] >= 0)
+    {
+        close(self->pipe_save[PIPE_FD_WRITE]);
+        self->pipe_save[PIPE_FD_WRITE] = -1;
+    }
+
     for(int i=0; i<(int)(sizeof(self->threads_save)/sizeof(self->threads_save[0])); i++)
         if(self->threads_save[i] != (pthread_t)0)
         {
-            if(0 != pthread_cancel(self->threads_save[i]))
-                BARF("Couldn't pthread_cancel(threads_save[%d])... Continuing dealloc anyway", i);
-            else
-            {
-                if(0 != pthread_join(self->threads_save[i], NULL))
-                    BARF("Couldn't pthread_join(threads_save[i])... Continuing dealloc anyway", i);
-
-            }
+            if(0 != pthread_join(self->threads_save[i], NULL))
+                BARF("Couldn't pthread_join(threads_save[%d])... Continuing anyway", i);
             self->threads_save[i] = (pthread_t)0;
         }
+}
+
+static void camera_dealloc(camera* self)
+{
+    ensure_saves_complete(self);
+    for(int i=0; i<Nextant_cameras; i++)
+        if(extant_cameras[i] == self)
+            extant_cameras[i] = NULL;
 
     mrcam_free(&self->ctx);
 
     close(self->pipe_capture[PIPE_FD_READ]);
     close(self->pipe_capture[PIPE_FD_WRITE]);
     close(self->pipe_save   [PIPE_FD_READ]);
-    close(self->pipe_save   [PIPE_FD_WRITE]);
 
     Py_TYPE(self)->tp_free((PyObject*)self);
 }
@@ -1106,15 +1143,13 @@ void* thread_save(void* cookie)
     {
         if(sizeof(s) != read_persistent(self->pipe_save[PIPE_FD_READ], (uint8_t*)&s, sizeof(s)))
         {
-            fprintf(stderr, "Couldn't read image-save data from pipe. This is fatal.... Giving up on the thread\n");
+            // The pipe was closed because we are exiting
             return NULL;
         }
 
         if( !(*s.mrcal_image_generic_save)(s.path,&s.mrcal_image) )
         {
-            fprintf(stderr,
-                    "## ERROR: couldn't save image to path='%s'\n",
-                    s.path);
+            MSG("ERROR: couldn't save image to path='%s'", s.path);
             // fall through, and push the buffer back regardless
         }
 
