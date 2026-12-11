@@ -1013,8 +1013,16 @@ callback_arv(void* cookie, ArvStreamCallbackType type, ArvBuffer* buffer)
                 }
                 else
                 {
+                    /* No callback is waiting for this frame.  This happens in
+                     * async mode when multiple buffers were submitted
+                     * simultaneously (e.g. after a software trigger burst).
+                     * Pop the buffer from the output queue and push it back so
+                     * it can be reused, matching arv-camera-test behaviour. */
                     if(ctx->verbose)
-                        MSG("No active_callback(); doing nothing");
+                        MSG("No active_callback(); re-pushing the buffer");
+
+                    ArvBuffer* buffer = arv_stream_try_pop_buffer(*stream);
+                    mrcam_push_buffer((void**)&buffer, ctx);
                 }
 
                 ctx->time_decimation_index = 0;
